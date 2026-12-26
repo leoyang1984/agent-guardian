@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agent Guardian</title>
+<style>
+:root{
+  --bg:#0d0f12;
+  --panel:#14171c;
+  --border:#2a2f38;
+  --text:#e8ecf1;
+  --muted:#8b95a5;
+  --ok:#34d399;
+  --fail:#f87171;
+  --warn:#fbbf24;
+  --info:#60a5fa;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45}
+body{padding-bottom:68px}
+.wrap{max-width:560px;margin:0 auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:8px 0 10px;margin-bottom:10px}
+.brand{font-size:16px;font-weight:700;letter-spacing:0.2px}
+.sub{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.badge{display:inline-block;padding:2px 7px;font-size:11px;font-weight:700;font-family:var(--mono);border:1px solid var(--border);text-transform:uppercase}
+.b-ok{color:var(--ok);border-color:#1f5e48;background:#0e261f}
+.b-fail{color:var(--fail);border-color:#6b2626;background:#2a1212}
+.b-warn{color:var(--warn);border-color:#664d14;background:#271e0a}
+.b-info{color:var(--info);border-color:#1e40af;background:#101c3a}
+.b-muted{color:var(--muted);border-color:var(--border);background:var(--panel)}
+.banner{border:1px solid #664d14;background:#271e0a;color:var(--warn);padding:8px 10px;font-size:12px;margin-bottom:10px;display:none}
+.banner.show{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.banner.err{border-color:#6b2626;background:#2a1212;color:var(--fail)}
+.section{border:1px solid var(--border);background:var(--panel);margin-bottom:10px}
+.sec-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px}
+.sec-body{padding:10px}
+.kv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kv{border:1px solid var(--border);padding:7px 8px;background:var(--bg)}
+.kv .k{font-size:11px;color:var(--muted)}
+.kv .v{font-size:14px;font-weight:600;font-family:var(--mono);margin-top:2px;word-break:break-all}
+table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--border);vertical-align:top}
+tr:last-child td{border-bottom:none}
+th{color:var(--muted);font-weight:600;font-size:11px}
+.btn-row{display:flex;gap:8px;margin-top:10px}
+.btn-row>*{flex:1}
+button{appearance:none;background:#1e232b;color:var(--text);border:1px solid #3a414d;padding:9px 10px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+button:hover{background:#272d37}
+button:disabled{opacity:0.45;cursor:not-allowed}
+button.primary{background:#183329;border-color:#266d53;color:var(--ok)}
+button.danger{background:#2a1212;border-color:#6b2626;color:var(--fail)}
+button.sm{padding:5px 8px;font-size:12px}
+input,label{display:block;width:100%}
+label{font-size:11px;color:var(--muted);margin:8px 0 3px}
+input{padding:8px 9px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:13px}
+input:focus{outline:none;border-color:var(--info)}
+.field-row{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.group-box{border:1px solid var(--border);margin-bottom:10px;background:var(--bg)}
+.group-box:last-child{margin-bottom:0}
+.group-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);gap:8px}
+.group-name{font-weight:700;font-family:var(--mono);font-size:13px}
+.group-meta{font-size:11px;color:var(--muted);font-family:var(--mono);padding:6px 10px;border-bottom:1px solid var(--border);word-break:break-all}
+.node-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.node-item:last-child{border-bottom:none}
+.node-name{font-family:var(--mono);font-size:12px;word-break:break-all;flex:1}
+.node-actions{display:flex;gap:6px;flex-shrink:0}
+.log-box{font-family:var(--mono);font-size:11px;line-height:1.5;max-height:280px;overflow:auto;background:var(--bg);border:1px solid var(--border);padding:8px;white-space:pre-wrap;word-break:break-all}
+.empty{color:var(--muted);font-size:12px;text-align:center;padding:16px 8px}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);display:flex;z-index:20}
+nav .nav-inner{display:flex;max-width:560px;margin:0 auto;width:100%}
+nav button{flex:1;border:none;border-right:1px solid var(--border);background:transparent;color:var(--muted);padding:12px 4px;font-size:12px}
+nav button:last-child{border-right:none}
+nav button.active{color:var(--text);background:#1b2028;border-top:2px solid var(--ok)}
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,0.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-mask.show{display:flex}
+.modal{width:100%;max-width:420px;background:var(--panel);border:1px solid #485160;padding:14px}
+.modal h3{margin:0 0 8px;font-size:15px}
+.modal p{margin:0 0 10px;font-size:13px;color:var(--muted);word-break:break-all}
+.modal .mono{font-family:var(--mono);color:var(--text)}
+.result-box{margin-top:8px;padding:8px;border:1px solid var(--border);background:var(--bg);font-family:var(--mono);font-size:11px;white-space:pre-wrap;word-break:break-all;display:none}
+.result-box.show{display:block}
+.note{font-size:11px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Agent Guardian</div>
+      <div class="sub" id="hdrSub">DEVICE: -- | LINK: DISCONNECTED</div>
+    </div>
+    <span class="badge b-muted" id="hdrBadge">UNKNOWN</span>
+  </header>
+
+  <div class="banner" id="previewBanner">
+    <span>PREVIEW MODE · 示例数据，非设备真实状态（控制按钮已禁用）</span>
+    <button class="sm" onclick="exitPreview()">退出预览</button>
+  </div>
+  <div class="banner err" id="errBanner">
+    <span id="errText"></span>
+    <button class="sm" onclick="hideErr()">关闭</button>
+  </div>
+
+  <!-- TAB: OVERVIEW -->
+  <div class="tab-panel active" id="tab-overview">
+    <div class="section">
+      <div class="sec-head">
+        <span>设备状态</span>
+        <span id="hbAge" class="sub">无心跳数据</span>
+      </div>
+      <div class="sec-body">
+        <div class="kv-grid">
+          <div class="kv"><div class="k">在线状态</div><div class="v" id="ovAvail">UNKNOWN</div></div>
+          <div class="kv"><div class="k">Host Bridge 模式</div><div class="v" id="ovBridge">--</div></div>
+          <div class="kv"><div class="k">Clash 内核</div><div class="v" id="ovClash">--</div></div>
+          <div class="kv"><div class="k">时间同步 / 温度</div><div class="v" id="ovMeta">--</div></div>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="btnRefresh" onclick="sendSimple('get_status')">刷新状态</button>
+          <button id="btnDiag" onclick="sendSimple('run_diagnostics')">立即诊断 (L1–L5)</button>
+        </div>
+        <div class="result-box" id="ovResult"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <span>分层网络监测 (L1–L5)</span>
+        <span id="ovStaleHint" class="badge b-muted">UNKNOWN</span>
+      </div>
+      <table>
+        <thead><tr><th>层级</th><th>状态</th><th>延迟</th><th>实测详情</th></tr></thead>
+        <tbody id="layersBody">
+          <tr><td colspan="4" class="empty">尚未收到设备状态。请前往「设置」连接 EMQX Broker，或点击下方「界面预览」。</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section" id="firstRunBox">
+      <div class="sec-head"><span>快速入口</span></div>
+      <div class="sec-body">
+        <div class="btn-row" style="margin-top:0">
+          <button class="primary" onclick="switchTab('settings')">去配置连接</button>
+          <button onclick="enterPreview()">界面预览（示例数据）</button>
+        </div>
+        <div class="note">所有连接凭据与 HMAC 密钥仅保存在本机浏览器 localStorage，网页本身不含任何密钥，可安全托管于 GitHub Pages。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: PROXY -->
+  <div class="tab-panel" id="tab-proxy">
+    <div class="section">
+      <div class="sec-head">
+        <span>代理连通性 (L5)</span>
+        <span id="pxBadge" class="badge b-muted">UNKNOWN</span>
+      </div>
+      <div class="sec-body">
+        <div class="kv-grid">
+          <div class="kv"><div class="k">内核版本 / 模式</div><div class="v" id="pxCore">--</div></div>
+          <div class="kv"><div class="k">本地端口 / Allow LAN</div><div class="v" id="pxPort">--</div></div>
+        </div>
+        <div class="note" id="pxDetail" style="font-family:var(--mono);margin-top:8px">L5 详情: --</div>
+        <div class="btn-row">
+          <button class="primary" id="btnTestL5" onclick="sendSimple('test_proxy')">探测代理 L5</button>
+          <button id="btnProxyRefresh" onclick="sendSimple('get_proxy_status')">刷新代理组</button>
+        </div>
+        <div class="result-box" id="pxResult"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head"><span>代理组与线路切换</span></div>
+      <div class="sec-body" id="groupsContainer">
+        <div class="empty">暂无代理组数据。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: LOGS -->
+  <div class="tab-panel" id="tab-logs">
+    <div class="section">
+      <div class="sec-head">
+        <span>设备日志 (PSRAM 环)</span>
+        <button class="sm" id="btnFetchLogs" onclick="sendSimple('get_logs')">拉取设备日志</button>
+      </div>
+      <div class="sec-body">
+        <div class="log-box" id="deviceLogs">（尚未拉取设备日志）</div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="sec-head">
+        <span>本次指令审计记录</span>
+        <button class="sm" onclick="clearAudit()">清空</button>
+      </div>
+      <div class="sec-body">
+        <div class="log-box" id="auditLogs">（暂无指令记录）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: SETTINGS -->
+  <div class="tab-panel" id="tab-settings">
+    <div class="section">
+      <div class="sec-head">
+        <span>MQTT over WSS 连接配置</span>
+        <span id="connBadge" class="badge b-muted">DISCONNECTED</span>
+      </div>
+      <div class="sec-body">
+        <label for="cfgHost">Broker 域名（不含协议与端口）</label>
+        <input id="cfgHost" placeholder="xxxxxxxx.ala.asia-southeast1.emqxsl.com" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="field-row">
+          <div>
+            <label for="cfgPort">WSS 端口</label>
+            <input id="cfgPort" type="number" value="8084">
+          </div>
+          <div>
+            <label for="cfgPath">WS 路径</label>
+            <input id="cfgPath" value="/mqtt" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </div>
+        </div>
+        <div class="field-row">
+          <div>
+            <label for="cfgUser">MQTT 用户名（网页端账号）</label>
+            <input id="cfgUser" placeholder="ag_web" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </div>
+          <div>
+            <label for="cfgDevice">目标设备 ID</label>
+            <input id="cfgDevice" placeholder="ag-xxxx" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </div>
+        </div>
+        <label for="cfgPass">MQTT 密码</label>
+        <input id="cfgPass" type="password" placeholder="仅存于本机浏览器" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label for="cfgSecret">指令签名密钥（HMAC-SHA256，与设备 NVS 一致）</label>
+        <input id="cfgSecret" type="password" placeholder="至少 16 位随机字符，仅存于本机浏览器" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+
+        <div class="btn-row">
+          <button class="primary" onclick="saveAndConnect()">保存并连接</button>
+          <button onclick="disconnectMqtt()">断开</button>
+        </div>
+        <div class="btn-row">
+          <button onclick="enterPreview()">界面预览（示例数据）</button>
+          <button class="danger" onclick="clearConfig()">清除本地凭据</button>
+        </div>
+        <div class="note">安全提示：本页面为纯静态前端，不会将任何密码或密钥上传至第三方服务器（仅直连您填写的 EMQX Broker）。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <div class="nav-inner">
+    <button class="active" data-tab="overview" onclick="switchTab('overview')">概览</button>
+    <button data-tab="proxy" onclick="switchTab('proxy')">线路</button>
+    <button data-tab="logs" onclick="switchTab('logs')">日志</button>
+    <button data-tab="settings" onclick="switchTab('settings')">设置</button>
+  </div>
+</nav>
+
+<div class="modal-mask" id="confirmMask">
+  <div class="modal">
+    <h3>确认切换代理线路</h3>
+    <p>代理组：<span class="mono" id="cfGroup">--</span></p>
+    <p>目标节点：<span class="mono" id="cfNode">--</span></p>
+    <p>执行后设备将回读确认并自动发起真实 L5 代理复测。</p>
+    <div class="btn-row">
+      <button onclick="closeConfirm()">取消</button>
+      <button class="primary" id="cfGo" onclick="confirmSwitch()">确认切换</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CFG_KEY = 'ag_remote_cfg_v1';
+const PROTO = 'ag-remote/1';
+const STALE_AFTER_S = 90;
+
+let mqttClient = null;
+let previewMode = false;
+let connState = 'DISCONNECTED';
+let availState = null;
+let lastStatus = null;
+let lastStatusLocalMs = 0;
+let nodesCache = {};
+let auditItems = [];
+let pendingAcks = {};
+let pendingSwitch = null;
+let mqttLibPromise = null;
+
+const LAYER_LABELS = {
+  L1_wifi: 'L1 Wi-Fi',
+  L2_gateway: 'L2 网关',
+  L3_bridge: 'L3 Host Bridge',
+  L4_internet: 'L4 直连公网',
+  L5_proxy: 'L5 代理通道'
+};
+
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); }
+  catch { return {}; }
+}
+
+function getConfigFromForm() {
+  return {
+    brokerHost: document.getElementById('cfgHost').value.trim(),
+    wsPort: parseInt(document.getElementById('cfgPort').value, 10) || 8084,
+    wsPath: document.getElementById('cfgPath').value.trim() || '/mqtt',
+    username: document.getElementById('cfgUser').value.trim(),
+    deviceId: document.getElementById('cfgDevice').value.trim(),
+    password: document.getElementById('cfgPass').value.trim(),
+    cmdSecret: document.getElementById('cfgSecret').value.trim()
+  };
+}
+
+function fillForm(c) {
+  if (c.brokerHost) document.getElementById('cfgHost').value = c.brokerHost;
+  if (c.wsPort) document.getElementById('cfgPort').value = c.wsPort;
+  if (c.wsPath) document.getElementById('cfgPath').value = c.wsPath;
+  if (c.username) document.getElementById('cfgUser').value = c.username;
+  if (c.deviceId) document.getElementById('cfgDevice').value = c.deviceId;
+  if (c.password) document.getElementById('cfgPass').value = c.password;
+  if (c.cmdSecret) document.getElementById('cfgSecret').value = c.cmdSecret;
+}
+
+function showErr(msg) {
+  document.getElementById('errText').textContent = msg;
+  document.getElementById('errBanner').classList.add('show');
+}
+function hideErr() { document.getElementById('errBanner').classList.remove('show'); }
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelector(`nav button[data-tab="${name}"]`).classList.add('active');
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('Failed to load ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+function ensureMqttLib() {
+  if (window.mqtt) return Promise.resolve();
+  if (!mqttLibPromise) {
+    mqttLibPromise = loadScript('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js')
+      .catch(() => loadScript('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js'));
+  }
+  return mqttLibPromise;
+}
+
+function badgeClass(st) {
+  if (st === 'OK' || st === 'ONLINE' || st === 'CONNECTED') return 'badge b-ok';
+  if (st === 'FAIL' || st === 'OFFLINE' || st === 'ERROR') return 'badge b-fail';
+  if (st === 'STALE' || st === 'CONNECTING' || st === 'PREVIEW') return 'badge b-warn';
+  return 'badge b-muted';
+}
+
+function setResultBox(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.add('show');
+}
+
+function addAudit(line) {
+  const ts = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  auditItems.unshift(`[${ts}] ${line}`);
+  if (auditItems.length > 60) auditItems.length = 60;
+  document.getElementById('auditLogs').textContent = auditItems.join('\n');
+}
+function clearAudit() {
+  auditItems = [];
+  document.getElementById('auditLogs').textContent = '（暂无指令记录）';
+}
+
+function controlsEnabled() {
+  return !previewMode && connState === 'CONNECTED';
+}
+
+function renderAll() {
+  const cfg = getConfigFromForm();
+  const nowMs = Date.now();
+  const ageS = lastStatusLocalMs ? Math.floor((nowMs - lastStatusLocalMs) / 1000) : null;
+  const isStale = ageS !== null && ageS > STALE_AFTER_S;
+
+  document.getElementById('hdrSub').textContent =
+    `DEVICE: ${cfg.deviceId || '--'} | LINK: ${previewMode ? 'PREVIEW' : connState}`;
+
+  let topState = 'UNKNOWN';
+  if (previewMode) topState = 'PREVIEW';
+  else if (availState && availState.online === false) topState = 'OFFLINE';
+  else if (isStale) topState = 'STALE';
+  else if (availState && availState.online === true) topState = 'ONLINE';
+  else if (connState === 'CONNECTED') topState = 'UNKNOWN';
+
+  const hdrBadge = document.getElementById('hdrBadge');
+  hdrBadge.textContent = topState;
+  hdrBadge.className = badgeClass(topState);
+
+  const connBadge = document.getElementById('connBadge');
+  connBadge.textContent = connState;
+  connBadge.className = badgeClass(connState);
+
+  document.getElementById('previewBanner').classList.toggle('show', previewMode);
+  document.getElementById('firstRunBox').style.display = (previewMode || connState === 'CONNECTED') ? 'none' : 'block';
+
+  const en = controlsEnabled();
+  ['btnRefresh', 'btnDiag', 'btnTestL5', 'btnProxyRefresh', 'btnFetchLogs'].forEach(id => {
+    document.getElementById(id).disabled = !en;
+  });
+
+  // Overview summary
+  document.getElementById('ovAvail').textContent = topState;
+  document.getElementById('hbAge').textContent = ageS === null ? '无心跳数据' : `${ageS}s 前更新${isStale ? '（已过期）' : ''}`;
+  const staleBadge = document.getElementById('ovStaleHint');
+  if (!lastStatus) {
+    staleBadge.textContent = 'UNKNOWN';
+    staleBadge.className = badgeClass('UNKNOWN');
+  } else if (isStale) {
+    staleBadge.textContent = 'STALE';
+    staleBadge.className = badgeClass('STALE');
+  } else {
+    staleBadge.textContent = 'LIVE';
+    staleBadge.className = badgeClass('OK');
+  }
+
+  if (lastStatus) {
+    document.getElementById('ovBridge').textContent = (lastStatus.bridge_mode || '--').toUpperCase();
+    const px = lastStatus.proxy || {};
+    document.getElementById('ovClash').textContent = px.core_version ? `${px.core_version} (${px.mode || '--'})` : 'UNREACHABLE';
+    const tempStr = typeof lastStatus.soc_temp_c === 'number' ? `${lastStatus.soc_temp_c.toFixed(1)}°C` : '--';
+    document.getElementById('ovMeta').textContent = `${lastStatus.time_synced ? 'NTP OK' : 'NO NTP'} / ${tempStr}`;
+
+    const tb = document.getElementById('layersBody');
+    tb.innerHTML = '';
+    const layers = lastStatus.layers || {};
+    Object.keys(LAYER_LABELS).forEach(key => {
+      const l = layers[key] || { state: 'UNKNOWN', latency_ms: 0, detail: '--' };
+      const effective = isStale ? 'STALE' : (l.state || 'UNKNOWN');
+      const tr = document.createElement('tr');
+      const lat = (typeof l.latency_ms === 'number' && l.latency_ms > 0) ? `${l.latency_ms}ms` : '--';
+      tr.innerHTML = `<td>${LAYER_LABELS[key]}</td><td><span class="${badgeClass(effective)}">${effective}</span></td><td>${lat}</td><td>${escapeHtml(String(l.detail || '--'))}</td>`;
+      tb.appendChild(tr);
+    });
+
+    // Proxy section
+    const l5 = layers.L5_proxy || { state: 'UNKNOWN' };
+    const pxEff = isStale ? 'STALE' : (l5.state || 'UNKNOWN');
+    const pxBadge = document.getElementById('pxBadge');
+    pxBadge.textContent = pxEff;
+    pxBadge.className = badgeClass(pxEff);
+    document.getElementById('pxCore').textContent = px.core_version ? `${px.core_version} / ${px.mode || '--'}` : '--';
+    document.getElementById('pxPort').textContent = px.mixed_port ? `${px.mixed_port} / LAN:${px.allow_lan ? 'ON' : 'OFF'}` : '--';
+    const l5Lat = (typeof l5.latency_ms === 'number' && l5.latency_ms > 0) ? ` · ${l5.latency_ms}ms` : '';
+    document.getElementById('pxDetail').textContent = `L5 详情: ${l5.detail || '--'}${l5Lat}`;
+    renderGroups(px.groups || [], en);
+  } else {
+    document.getElementById('groupsContainer').innerHTML = '<div class="empty">暂无代理组数据。</div>';
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderGroups(groups, en) {
+  const box = document.getElementById('groupsContainer');
+  if (!groups.length) {
+    box.innerHTML = '<div class="empty">未检测到代理组（请确认宿主机 Host Bridge 与 Clash 正在运行）。</div>';
+    return;
+  }
+  box.innerHTML = '';
+  groups.forEach(g => {
+    const div = document.createElement('div');
+    div.className = 'group-box';
+    const swBadge = g.switchable
+      ? '<span class="badge b-ok">Selector · 可切换</span>'
+      : `<span class="badge b-muted">${escapeHtml(g.type || 'AUTO')} · 只读</span>`;
+    div.innerHTML = `
+      <div class="group-head">
+        <span class="group-name">${escapeHtml(g.name || '--')}</span>
+        ${swBadge}
+      </div>
+      <div class="group-meta">当前: ${escapeHtml(g.now || '--')} | 候选节点数: ${g.node_count || 0}</div>
+    `;
+    const body = document.createElement('div');
+    body.style.padding = '8px 10px';
+
+    if (g.switchable) {
+      const loadBtn = document.createElement('button');
+      loadBtn.className = 'sm';
+      loadBtn.style.width = '100%';
+      loadBtn.textContent = nodesCache[g.name] ? '重新加载节点列表' : '加载节点列表';
+      loadBtn.disabled = !en;
+      loadBtn.onclick = () => fetchNodes(g.name);
+      body.appendChild(loadBtn);
+
+      const list = nodesCache[g.name];
+      if (list && list.length) {
+        const listWrap = document.createElement('div');
+        listWrap.style.marginTop = '8px';
+        listWrap.style.border = '1px solid var(--border)';
+        list.forEach(node => {
+          const item = document.createElement('div');
+          item.className = 'node-item';
+          const isCur = node === g.now;
+          const nameEl = document.createElement('div');
+          nameEl.className = 'node-name';
+          nameEl.textContent = (isCur ? '● ' : '') + node;
+          if (isCur) nameEl.style.color = 'var(--ok)';
+
+          const act = document.createElement('div');
+          act.className = 'node-actions';
+
+          const delayBtn = document.createElement('button');
+          delayBtn.className = 'sm';
+          delayBtn.textContent = '测速';
+          delayBtn.disabled = !en;
+          delayBtn.onclick = () => testDelay(node);
+
+          const swBtn = document.createElement('button');
+          swBtn.className = 'sm ' + (isCur ? '' : 'primary');
+          swBtn.textContent = isCur ? '当前' : '切换';
+          swBtn.disabled = !en || isCur;
+          swBtn.onclick = () => openConfirm(g.name, node);
+
+          act.appendChild(delayBtn);
+          act.appendChild(swBtn);
+          item.appendChild(nameEl);
+          item.appendChild(act);
+          listWrap.appendChild(item);
+        });
+        body.appendChild(listWrap);
+      }
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'note';
+      hint.style.marginTop = '0';
+      hint.textContent = '自动策略组由内核测速决定，禁止手动切换。';
+      body.appendChild(hint);
+    }
+
+    div.appendChild(body);
+    box.appendChild(div);
+  });
+}
+
+function enterPreview() {
+  previewMode = true;
+  availState = { online: true };
+  lastStatusLocalMs = Date.now();
+  lastStatus = {
+    proto: PROTO,
+    device_id: 'ag-demo',
+    fw_version: '0.3.0-preview',
+    time_synced: true,
+    bridge_mode: 'usb',
+    soc_temp_c: 44.8,
+    layers: {
+      L1_wifi: { state: 'OK', latency_ms: 0, detail: 'rssi=-52dBm' },
+      L2_gateway: { state: 'OK', latency_ms: 4, detail: 'gateway_tcp_ok' },
+      L3_bridge: { state: 'OK', latency_ms: 18, detail: 'mode=usb clash=up' },
+      L4_internet: { state: 'OK', latency_ms: 29, detail: 'tcp=ok dns=ok' },
+      L5_proxy: { state: 'OK', latency_ms: 412, detail: 'via_proxy=true http=204' }
+    },
+    proxy: {
+      core_version: 'v1.19.x',
+      mode: 'global',
+      mixed_port: 7897,
+      allow_lan: false,
+      groups: [
+        { name: 'PROXY', type: 'Selector', switchable: true, now: 'Example-Node-A', node_count: 3 },
+        { name: 'AUTO', type: 'URLTest', switchable: false, now: 'Example-Node-A', node_count: 3 }
+      ]
+    }
+  };
+  nodesCache = { PROXY: ['Example-Node-A', 'Example-Node-B', 'Example-Node-C'] };
+  renderAll();
+  switchTab('overview');
+}
+
+function exitPreview() {
+  previewMode = false;
+  availState = null;
+  lastStatus = null;
+  lastStatusLocalMs = 0;
+  nodesCache = {};
+  renderAll();
+}
+
+async function hmacSha256Hex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function canonicalParams(action, params) {
+  if (action === 'get_nodes') return String(params.group || '');
+  if (action === 'test_node_delay') return String(params.node || '');
+  if (action === 'switch_proxy') return `${params.group || ''}|${params.node || ''}`;
+  return '';
+}
+
+function makeReqId() {
+  const rnd = Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+  return `web-${Date.now().toString(36)}-${rnd}`;
+}
+
+async function sendCommand(action, params = {}) {
+  hideErr();
+  if (!controlsEnabled()) {
+    showErr('当前未连接或处于预览模式，无法发送真实指令。');
+    return null;
+  }
+  const cfg = getConfigFromForm();
+  if (!cfg.cmdSecret || cfg.cmdSecret.length < 16) {
+    showErr('请先在「设置」中填入至少 16 位的指令签名密钥。');
+    return null;
+  }
+  const reqId = makeReqId();
+  const ts = Math.floor(Date.now() / 1000);
+  const exp = ts + 60;
+  const canonical = `${reqId}|${cfg.deviceId}|${action}|${ts}|${exp}|${canonicalParams(action, params)}`;
+  const sig = await hmacSha256Hex(cfg.cmdSecret, canonical);
+  const payload = {
+    proto: PROTO,
+    request_id: reqId,
+    device_id: cfg.deviceId,
+    action,
+    params,
+    timestamp: ts,
+    expires_at: exp,
+    auth: { alg: 'HMAC-SHA256', sig }
+  };
+
+  const cmdTopic = `ag/${cfg.deviceId}/cmd`;
+  addAudit(`TX ${action} (${reqId})`);
+
+  const timeoutMs = (action === 'switch_proxy' || action === 'run_diagnostics' || action === 'test_proxy') ? 25000 : 15000;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      delete pendingAcks[reqId];
+      addAudit(`TIMEOUT ${action} (${reqId})`);
+      resolve({ status: 'timeout', error_code: 'ERR_CLIENT_TIMEOUT', error_message: `等待设备回执超时 (${timeoutMs / 1000}s)` });
+    }, timeoutMs);
+    pendingAcks[reqId] = (ack) => {
+      clearTimeout(timer);
+      addAudit(`RX ${action} -> ${ack.status}${ack.error_code ? ' [' + ack.error_code + ']' : ''}`);
+      resolve(ack);
+    };
+    mqttClient.publish(cmdTopic, JSON.stringify(payload), { qos: 1 }, (err) => {
+      if (err) {
+        clearTimeout(timer);
+        delete pendingAcks[reqId];
+        addAudit(`PUB_ERR ${action}: ${err.message}`);
+        resolve({ status: 'failed', error_code: 'ERR_PUBLISH_FAILED', error_message: err.message });
+      }
+    });
+  });
+}
+
+async function sendSimple(action) {
+  const targetBox = (action === 'test_proxy' || action === 'get_proxy_status') ? 'pxResult' : 'ovResult';
+  setResultBox(targetBox, `发送指令 ${action} 中...`);
+  const ack = await sendCommand(action, {});
+  if (!ack) return;
+  if (action === 'get_logs' && ack.status === 'ok' && ack.result && Array.isArray(ack.result.items)) {
+    document.getElementById('deviceLogs').textContent =
+      ack.result.items.map(x => `#${x.seq} up=${x.uptime_s}s [${x.level}] ${x.tag}: ${x.msg}`).join('\n') || '(empty)';
+    return;
+  }
+  setResultBox(targetBox, JSON.stringify(ack, null, 2));
+}
+
+async function fetchNodes(group) {
+  setResultBox('pxResult', `加载代理组 ${group} 节点列表中...`);
+  const ack = await sendCommand('get_nodes', { group });
+  if (!ack) return;
+  if (ack.status === 'ok' && ack.result && Array.isArray(ack.result.nodes)) {
+    nodesCache[group] = ack.result.nodes;
+    renderAll();
+    setResultBox('pxResult', `已加载 ${group}：${ack.result.nodes.length} 个候选节点。`);
+  } else {
+    setResultBox('pxResult', JSON.stringify(ack, null, 2));
+  }
+}
+
+async function testDelay(node) {
+  setResultBox('pxResult', `测速中: ${node} ...`);
+  const ack = await sendCommand('test_node_delay', { node });
+  if (ack) setResultBox('pxResult', JSON.stringify(ack, null, 2));
+}
+
+function openConfirm(group, node) {
+  pendingSwitch = { group, node };
+  document.getElementById('cfGroup').textContent = group;
+  document.getElementById('cfNode').textContent = node;
+  document.getElementById('confirmMask').classList.add('show');
+}
+function closeConfirm() {
+  pendingSwitch = null;
+  document.getElementById('confirmMask').classList.remove('show');
+}
+async function confirmSwitch() {
+  if (!pendingSwitch) return;
+  const { group, node } = pendingSwitch;
+  closeConfirm();
+  setResultBox('pxResult', `正在切换 ${group} -> ${node} 并复测 L5...`);
+  const ack = await sendCommand('switch_proxy', { group, node });
+  if (ack) {
+    setResultBox('pxResult', JSON.stringify(ack, null, 2));
+    if (ack.status === 'ok') {
+      await sendCommand('get_status', {});
+    }
+  }
+}
+
+async function saveAndConnect() {
+  hideErr();
+  const cfg = getConfigFromForm();
+  if (!cfg.brokerHost || !cfg.deviceId || !cfg.username) {
+    showErr('请填写 Broker 域名、用户名和目标设备 ID。');
+    return;
+  }
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  previewMode = false;
+  await connectMqtt(cfg);
+}
+
+async function connectMqtt(cfg) {
+  disconnectMqtt();
+  connState = 'CONNECTING';
+  renderAll();
+  try {
+    await ensureMqttLib();
+  } catch (e) {
+    connState = 'ERROR';
+    showErr('无法加载 MQTT 客户端库（请检查浏览器网络是否可访问 CDN）：' + e.message);
+    renderAll();
+    return;
+  }
+
+  const path = cfg.wsPath.startsWith('/') ? cfg.wsPath : '/' + cfg.wsPath;
+  const url = `wss://${cfg.brokerHost}:${cfg.wsPort}${path}`;
+  const clientId = `ag-web-${Math.random().toString(16).slice(2, 10)}`;
+
+  const client = window.mqtt.connect(url, {
+    clientId,
+    username: cfg.username,
+    password: cfg.password,
+    clean: true,
+    reconnectPeriod: 5000,
+    connectTimeout: 10000
+  });
+  mqttClient = client;
+
+  const tAvail = `ag/${cfg.deviceId}/availability`;
+  const tStatus = `ag/${cfg.deviceId}/status`;
+  const tAck = `ag/${cfg.deviceId}/ack`;
+
+  client.on('connect', () => {
+    connState = 'CONNECTED';
+    client.subscribe([tAvail, tStatus, tAck], { qos: 1 });
+    addAudit(`CONNECTED ${cfg.brokerHost}:${cfg.wsPort}`);
+    renderAll();
+    switchTab('overview');
+  });
+  client.on('reconnect', () => { connState = 'CONNECTING'; renderAll(); });
+  client.on('offline', () => { connState = 'DISCONNECTED'; renderAll(); });
+  client.on('close', () => { if (connState !== 'ERROR') connState = 'DISCONNECTED'; renderAll(); });
+  client.on('error', (err) => {
+    connState = 'ERROR';
+    showErr('MQTT 连接错误：' + (err && err.message ? err.message : String(err)));
+    renderAll();
+  });
+  client.on('message', (topic, message) => {
+    try {
+      const obj = JSON.parse(message.toString());
+      if (topic === tAvail) {
+        availState = obj;
+        renderAll();
+      } else if (topic === tStatus) {
+        lastStatus = obj;
+        lastStatusLocalMs = Date.now();
+        renderAll();
+      } else if (topic === tAck) {
+        const cb = pendingAcks[obj.request_id];
+        if (cb) {
+          delete pendingAcks[obj.request_id];
+          cb(obj);
+        } else {
+          addAudit(`RX_ACK ${obj.action || ''} -> ${obj.status}`);
+        }
+      }
+    } catch {
+      addAudit(`BAD_JSON on ${topic}`);
+    }
+  });
+}
+
+function disconnectMqtt() {
+  if (mqttClient) {
+    try { mqttClient.end(true); } catch {}
+    mqttClient = null;
+  }
+  connState = 'DISCONNECTED';
+  renderAll();
+}
+
+function clearConfig() {
+  disconnectMqtt();
+  localStorage.removeItem(CFG_KEY);
+  ['cfgHost', 'cfgPass', 'cfgSecret'].forEach(id => { document.getElementById(id).value = ''; });
+  availState = null;
+  lastStatus = null;
+  lastStatusLocalMs = 0;
+  nodesCache = {};
+  renderAll();
+}
+
+(function init() {
+  const cfg = loadConfig();
+  fillForm(cfg);
+  renderAll();
+  setInterval(() => { if (!previewMode && lastStatusLocalMs) renderAll(); }, 5000);
+  if (cfg.brokerHost && cfg.username && cfg.deviceId) {
+    connectMqtt(cfg);
+  }
+})();
+</script>
+</body>
+</html>
